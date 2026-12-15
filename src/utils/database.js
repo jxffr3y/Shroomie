@@ -1,5 +1,6 @@
 // database.js — facade re-exporting split modules for backward compatibility
 
+import { xpForLevel, normalizeLevelRecord } from './levelCurve.js';
 import { pgDb } from './postgresDatabase.js';
 import { logger } from './logger.js';
 import { BotConfig } from '../config/bot.js';
@@ -503,7 +504,8 @@ export async function saveLevelingConfig(client, guildId, config) {
 export async function getUserLevelData(client, guildId, userId) {
     const key = getUserLevelKey(guildId, userId);
     try {
-        const data = await getFromDb(key, null);
+        const storedData = await getFromDb(key, null);
+        const data = storedData ? normalizeLevelRecord(storedData) : null;
         if (!data) {
             return {
                 xp: 0,
@@ -511,7 +513,7 @@ export async function getUserLevelData(client, guildId, userId) {
                 totalXp: 0,
                 lastMessage: 0,
                 rank: 0,
-                xpToNextLevel: getXpForLevel(1)
+                xpToNextLevel: getXpForLevel(0)
             };
         }
         
@@ -521,7 +523,7 @@ export async function getUserLevelData(client, guildId, userId) {
             totalXp: data.totalXp || 0,
             lastMessage: data.lastMessage || 0,
             rank: data.rank || 0,
-            xpToNextLevel: getXpForLevel((data.level || 0) + 1)
+            xpToNextLevel: getXpForLevel(data.level || 0)
         };
         
         return levelData;
@@ -533,7 +535,7 @@ export async function getUserLevelData(client, guildId, userId) {
             totalXp: 0,
             lastMessage: 0,
             rank: 0,
-            xpToNextLevel: getXpForLevel(1)
+            xpToNextLevel: getXpForLevel(0)
         };
     }
 }
@@ -560,7 +562,7 @@ export async function saveUserLevelData(client, guildId, userId, data) {
 }
 
 export function getXpForLevel(level) {
-    return 5 * Math.pow(level, 2) + 50 * level + 50;
+    return xpForLevel(level);
 }
 
 export async function getLeaderboard(client, guildId, limit = 10) {
@@ -591,7 +593,7 @@ export async function getLeaderboard(client, guildId, limit = 10) {
                 const data = await client.db.get(key);
                 if (!data) return null;
                 
-                const unwrapped = unwrapReplitData(data);
+                const unwrapped = normalizeLevelRecord(unwrapReplitData(data));
                 return {
                     userId,
                     xp: unwrapped.xp || 0,
