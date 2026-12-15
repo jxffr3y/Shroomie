@@ -5,6 +5,7 @@ import { logger } from '../utils/logger.js';
 import { getGuildConfig, setGuildConfig } from '../services/guildConfig.js';
 import { TitanBotError, ErrorTypes } from '../utils/errorHandler.js';
 import { addXp } from './xpSystem.js';
+import { xpForLevel, normalizeLevelRecord } from '../utils/levelCurve.js';
 
 const BASE_XP = 100;
 const XP_MULTIPLIER = 1.5;
@@ -19,7 +20,7 @@ export function getXpForLevel(level) {
       'The level must be a valid number.'
     );
   }
-  return 5 * Math.pow(level, 2) + 50 * level + 50;
+  return xpForLevel(level);
 }
 
 export function getLevelFromXp(xp) {
@@ -190,7 +191,8 @@ export async function getUserLevelData(client, guildId, userId) {
     }
 
     const key = `${guildId}:leveling:users:${userId}`;
-    const data = await client.db.get(key);
+    const storedData = await client.db.get(key);
+    const data = storedData ? normalizeLevelRecord(storedData) : null;
     
     if (!data) {
       return {
